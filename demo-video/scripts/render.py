@@ -143,13 +143,17 @@ def text(base: Image.Image, xy, s, f, color=TEXT, alpha=1.0, anchor="la"):
         return
     d = ImageDraw.Draw(base)
     xy = (round(xy[0]), round(xy[1]))
-    l, t_, r, b = [int(v) for v in d.textbbox(xy, s, font=f, anchor=anchor)]
+    x_l, t_, r, b = [int(v) for v in d.textbbox(xy, s, font=f, anchor=anchor)]
     pad = 4
-    layer = Image.new("RGBA", (r - l + 2 * pad, b - t_ + 2 * pad), color + (0,))
+    layer = Image.new("RGBA", (r - x_l + 2 * pad, b - t_ + 2 * pad), color + (0,))
     ImageDraw.Draw(layer).text(
-        (xy[0] - l + pad, xy[1] - t_ + pad), s, font=f, fill=color + (int(255 * alpha),), anchor=anchor
+        (xy[0] - x_l + pad, xy[1] - t_ + pad),
+        s,
+        font=f,
+        fill=color + (int(255 * alpha),),
+        anchor=anchor,
     )
-    base.alpha_composite(layer, (l - pad, t_ - pad))
+    base.alpha_composite(layer, (x_l - pad, t_ - pad))
 
 
 def text_w(s, f):
@@ -198,11 +202,15 @@ def paste_tile(base, im, x, y, alpha=1.0, brightness=1.0, radius=6):
     if alpha <= 0.003:
         return
     if brightness < 0.999:
-        arr = (np.asarray(im, dtype=np.float32) * brightness + np.array(BG) * (1 - brightness)).astype(np.uint8)
+        arr = (
+            np.asarray(im, dtype=np.float32) * brightness + np.array(BG) * (1 - brightness)
+        ).astype(np.uint8)
         im = Image.fromarray(arr)
     im = im.convert("RGBA")
     mask = Image.new("L", im.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, im.size[0] - 1, im.size[1] - 1), radius, fill=int(255 * alpha))
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, im.size[0] - 1, im.size[1] - 1), radius, fill=int(255 * alpha)
+    )
     im.putalpha(mask)
     base.alpha_composite(im, (int(round(x)), int(round(y))))
 
@@ -252,8 +260,14 @@ def scene_hook(t: float) -> Image.Image:
         n_in_row = min(S1_COLS, len(EP_IDS) - r * S1_COLS)
         off = (S1_COLS - n_in_row) * (S1_TILE + S1_GAP) / 2
         a = ease(prog(t, delays[k], 0.45))
-        paste_tile(base, tile_img(eid, t, S1_TILE, phase_of(eid)),
-                   x0 + off + c * (S1_TILE + S1_GAP), y0 + r * (S1_TILE + S1_GAP) + 8 * (1 - a), a, dim)
+        paste_tile(
+            base,
+            tile_img(eid, t, S1_TILE, phase_of(eid)),
+            x0 + off + c * (S1_TILE + S1_GAP),
+            y0 + r * (S1_TILE + S1_GAP) + 8 * (1 - a),
+            a,
+            dim,
+        )
     sa = ease_io(prog(t, 1.3, 0.9))
     if sa > 0:
         base.alpha_composite(_scrim(sa))
@@ -263,8 +277,15 @@ def scene_hook(t: float) -> Image.Image:
     text(base, (W / 2, 418 + 24 * (1 - a1)), "Do you need all your", f, TEXT, a1, "mm")
     text(base, (W / 2, 548 + 24 * (1 - a1)), "robotics training data?", f, TEXT, a1, "mm")
     a2 = ease(prog(t, 3.8, 0.6))
-    text(base, (W / 2, 690), f"lerobot/pusht  ·  {len(EP_IDS)} human demonstrations  ·  25,650 frames",
-         font(34, "regular"), (196, 196, 192), a2, "mm")
+    text(
+        base,
+        (W / 2, 690),
+        f"lerobot/pusht  ·  {len(EP_IDS)} human demonstrations  ·  25,650 frames",
+        font(34, "regular"),
+        (196, 196, 192),
+        a2,
+        "mm",
+    )
     return base
 
 
@@ -272,6 +293,8 @@ def scene_hook(t: float) -> Image.Image:
 TERM = (96, 186, 1096, 930)
 PLOT_PANEL = (1136, 186, 1824, 930)
 ANALYZE_LINES = [ln for i, ln in enumerate(ANALYZE[:23]) if i not in (3, 11)]
+
+
 def _wrap_prune(lines, width=72):
     out = []
     for ln in lines:
@@ -299,7 +322,9 @@ def term_line(base, x, y, s, alpha, f):
         pre, post = s.split("✅", 1)
         cx = x + text_w(pre, f)
         ck = Image.new("RGBA", (40, 40), (0, 0, 0, 0))
-        ImageDraw.Draw(ck).line([(4, 22), (14, 32), (34, 8)], fill=GREEN + (int(255 * alpha),), width=6, joint="curve")
+        ImageDraw.Draw(ck).line(
+            [(4, 22), (14, 32), (34, 8)], fill=GREEN + (int(255 * alpha),), width=6, joint="curve"
+        )
         base.alpha_composite(ck.resize((20, 20), Image.LANCZOS), (int(cx), int(y + 2)))
         text(base, (cx + text_w("  ", f), y), post.lstrip(), f, TEXT, alpha)
         return
@@ -321,9 +346,18 @@ def draw_terminal(base, t):
     rrect(base, (x0, y0, x1, y0 + 44), 14, fill=(24, 24, 24), alpha=a)
     rrect(base, (x0, y0 + 30, x1, y0 + 44), 0, fill=(24, 24, 24), alpha=a)
     for i, c in enumerate([(255, 95, 86), (255, 189, 46), (39, 201, 63)]):
-        rrect(base, (x0 + 20 + i * 22, y0 + 16, x0 + 32 + i * 22, y0 + 28), 6, fill=c, alpha=a * 0.85)
-    text(base, ((x0 + x1) / 2, y0 + 22), "calibra  ·  real output, local lerobot/pusht copy", font(17, "regular"),
-         MUTED, a, "mm")
+        rrect(
+            base, (x0 + 20 + i * 22, y0 + 16, x0 + 32 + i * 22, y0 + 28), 6, fill=c, alpha=a * 0.85
+        )
+    text(
+        base,
+        ((x0 + x1) / 2, y0 + 22),
+        "calibra  ·  real output, local lerobot/pusht copy",
+        font(17, "regular"),
+        MUTED,
+        a,
+        "mm",
+    )
     f = font(19, "mono")
     lh = 29
     tx, ty = x0 + 28, y0 + 66
@@ -363,7 +397,14 @@ def draw_traces(base, t):
     n_sel = int(round(len(CLI_KEPT) * sel_p))
     title = "Episode action traces" if n_sel == 0 else "Calibra selection, in pick order"
     text(base, (px0 + 32, py0 + 30), title, font(26, "bold"), TEXT, a)
-    text(base, (px0 + 32, py0 + 66), "x/y target positions, all 206 episodes", font(19, "regular"), MUTED, a)
+    text(
+        base,
+        (px0 + 32, py0 + 66),
+        "x/y target positions, all 206 episodes",
+        font(19, "regular"),
+        MUTED,
+        a,
+    )
     S = 2
     PS = 540
     box = (0, 0, PS * S, PS * S)
@@ -388,10 +429,25 @@ def draw_traces(base, t):
     base.alpha_composite(small, (int((px0 + px1 - PS) / 2), py0 + 112))
     if n_sel > 0:
         ca = ease(prog(t, 8.6, 0.4))
-        text(base, (px0 + 44, py1 - 30), f"Selected {n_sel} / {len(CLI_KEPT)}", font(24, "bold"), ACCENT_L, ca, "ls")
+        text(
+            base,
+            (px0 + 44, py1 - 30),
+            f"Selected {n_sel} / {len(CLI_KEPT)}",
+            font(24, "bold"),
+            ACCENT_L,
+            ca,
+            "ls",
+        )
         ba = ease(prog(t, 12.8, 0.5))
-        text(base, (px1 - 40, py1 - 30), f"{len(CLI_KEPT)} of {len(EP_IDS)} kept  ·  "
-             f"{len(CLI_KEPT) / len(EP_IDS):.1%}", font(24, "bold"), TEXT, ba, "rs")
+        text(
+            base,
+            (px1 - 40, py1 - 30),
+            f"{len(CLI_KEPT)} of {len(EP_IDS)} kept  ·  {len(CLI_KEPT) / len(EP_IDS):.1%}",
+            font(24, "bold"),
+            TEXT,
+            ba,
+            "rs",
+        )
 
 
 def scene_workflow(t: float) -> Image.Image:
@@ -409,7 +465,6 @@ RP = (984, 186, 1824, 870)
 
 def grid_positions(n, cols, tile, gap, box, top):
     x0, y0, x1, y1 = box
-    rows = math.ceil(n / cols)
     gw = cols * tile + (cols - 1) * gap
     out = []
     for k in range(n):
@@ -444,7 +499,14 @@ def bench_tiles(base, t):
         is_k = eid in kept
         bright = 1.0 - (0.45 * hl if not is_k else 0)
         if is_k and hl > 0:
-            rrect(base, (x - 3, y - 3, x + L_TILE + 2, y + L_TILE + 2), 7, outline=ACCENT_L, width=2, alpha=hl * ta)
+            rrect(
+                base,
+                (x - 3, y - 3, x + L_TILE + 2, y + L_TILE + 2),
+                7,
+                outline=ACCENT_L,
+                width=2,
+                alpha=hl * ta,
+            )
         paste_tile(base, tile_img(eid, t, L_TILE, phase_of(eid)), x, y, ta, bright, 5)
     for j, eid in enumerate(BENCH_KEPT):
         p = ease_io(prog(t, 1.8 + j * 0.03, 1.2))
@@ -457,10 +519,25 @@ def bench_tiles(base, t):
         y = sy + (ty - sy) * p - math.sin(p * math.pi) * 40
         paste_tile(base, tile_img(eid, t, size, phase_of(eid)), x, y, 1.0, 1.0, 8)
     fa = ease(prog(t, 3.6, 0.6))
-    text(base, (W / 2, 906), f"Real lerobot/pusht training demonstrations, not policy rollouts. Both sets train the same "
-         f"BC-MLP for 120 epochs", font(22, "regular"), MUTED, fa, "mm")
-    text(base, (W / 2, 938), f"and are scored on the same {N_TEST} held-out episodes.", font(22, "regular"), MUTED,
-         fa, "mm")
+    text(
+        base,
+        (W / 2, 906),
+        "Real lerobot/pusht training demonstrations, not policy rollouts. Both sets train the same "
+        "BC-MLP for 120 epochs",
+        font(22, "regular"),
+        MUTED,
+        fa,
+        "mm",
+    )
+    text(
+        base,
+        (W / 2, 938),
+        f"and are scored on the same {N_TEST} held-out episodes.",
+        font(22, "regular"),
+        MUTED,
+        fa,
+        "mm",
+    )
 
 
 CH = (96, 186, 1216, 870)
@@ -479,15 +556,32 @@ def dashed(d, p0, p1, color, width, dash=14, gap=10):
     for i in range(n):
         s = i * (dash + gap) / L
         e = min(1, (i * (dash + gap) + dash) / L)
-        d.line([(x0 + (x1 - x0) * s, y0 + (y1 - y0) * s), (x0 + (x1 - x0) * e, y0 + (y1 - y0) * e)],
-               fill=color, width=width)
+        d.line(
+            [(x0 + (x1 - x0) * s, y0 + (y1 - y0) * s), (x0 + (x1 - x0) * e, y0 + (y1 - y0) * e)],
+            fill=color,
+            width=width,
+        )
 
 
 def bench_chart(base, t):
     a = ease(prog(t, 0.0, 0.5))
     rrect(base, CH, 14, fill=PANEL, outline=BORDER, width=2, alpha=a)
-    text(base, (CH[0] + 32, CH[1] + 30), "Held-out error above full-data training", font(30, "bold"), TEXT, a)
-    text(base, (CH[0] + 32, CH[1] + 70), "Action-prediction MSE, lower is better", font(22, "regular"), MUTED, a)
+    text(
+        base,
+        (CH[0] + 32, CH[1] + 30),
+        "Held-out error above full-data training",
+        font(30, "bold"),
+        TEXT,
+        a,
+    )
+    text(
+        base,
+        (CH[0] + 32, CH[1] + 70),
+        "Action-prediction MSE, lower is better",
+        font(22, "regular"),
+        MUTED,
+        a,
+    )
     # legend
     lx = CH[2] - 32
     leg = [("Calibra", ACCENT_L), (f"Random (mean ± sd, {N_RANDOM_SEEDS} seeds)", RANDOM_C)]
@@ -520,7 +614,12 @@ def bench_chart(base, t):
         seg = pts[: k + 1]
         if k < len(pts) - 1:
             fr = total - k
-            seg = seg + [(pts[k][0] + (pts[k + 1][0] - pts[k][0]) * fr, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * fr)]
+            seg = seg + [
+                (
+                    pts[k][0] + (pts[k + 1][0] - pts[k][0]) * fr,
+                    pts[k][1] + (pts[k + 1][1] - pts[k][1]) * fr,
+                )
+            ]
         if len(seg) > 1:
             d.line(seg, fill=color, width=width * S, joint="curve")
         for i, p in enumerate(pts):
@@ -533,15 +632,20 @@ def bench_chart(base, t):
         if i <= draw_p * (len(xs) - 1) + 1e-6:
             x = xs[i] * S
             d.line([(x, Y(m - sd)), (x, Y(m + sd))], fill=(100, 100, 97), width=2 * S)
-            d.line([(x - 8 * S, Y(m - sd)), (x + 8 * S, Y(m - sd))], fill=(100, 100, 97), width=2 * S)
-            d.line([(x - 8 * S, Y(m + sd)), (x + 8 * S, Y(m + sd))], fill=(100, 100, 97), width=2 * S)
+            d.line(
+                [(x - 8 * S, Y(m - sd)), (x + 8 * S, Y(m - sd))], fill=(100, 100, 97), width=2 * S
+            )
+            d.line(
+                [(x - 8 * S, Y(m + sd)), (x + 8 * S, Y(m + sd))], fill=(100, 100, 97), width=2 * S
+            )
     hl = ease(prog(t, 4.0, 0.6))
     if hl > 0:
         x = xs[FRACS.index(0.25)] * S
         band = Image.new("RGB", layer.size, (40, 20, 66))
         m = Image.new("L", layer.size, 0)
-        ImageDraw.Draw(m).rounded_rectangle((x - 46 * S, 20 * S, x + 46 * S, (ph - 36) * S), 12 * S,
-                                            fill=int(150 * hl))
+        ImageDraw.Draw(m).rounded_rectangle(
+            (x - 46 * S, 20 * S, x + 46 * S, (ph - 36) * S), 12 * S, fill=int(150 * hl)
+        )
         layer.paste(band, (0, 0), m)
         d = ImageDraw.Draw(layer)
         for v in (0, 5, 10, 15):
@@ -555,13 +659,35 @@ def bench_chart(base, t):
     base.alpha_composite(small, (ox, oy))
     # axes labels
     for v in (0, 5, 10, 15):
-        text(base, (ox - 16, oy + Y(v) / S), f"+{v}%" if v else "0%", font(20, "regular"), MUTED, a, "rm")
+        text(
+            base,
+            (ox - 16, oy + Y(v) / S),
+            f"+{v}%" if v else "0%",
+            font(20, "regular"),
+            MUTED,
+            a,
+            "rm",
+        )
     for i, fr in enumerate(FRACS):
         text(base, (ox + xs[i], oy + ph - 18), f"{fr:.0%}", font(20, "medium"), MUTED, a, "mm")
-    text(base, (ox + pw / 2, oy + ph + 22), f"Share of the {N_TRAIN} training episodes kept", font(20, "regular"),
-         MUTED, a, "mm")
-    text(base, (ox + 4, oy + Y(0) / S - 12), f"Full data ({N_TRAIN} episodes)", font(19, "medium"),
-         (200, 200, 196), a * ease(prog(t, 0.8, 0.5)), "ls")
+    text(
+        base,
+        (ox + pw / 2, oy + ph + 22),
+        f"Share of the {N_TRAIN} training episodes kept",
+        font(20, "regular"),
+        MUTED,
+        a,
+        "mm",
+    )
+    text(
+        base,
+        (ox + 4, oy + Y(0) / S - 12),
+        f"Full data ({N_TRAIN} episodes)",
+        font(19, "medium"),
+        (200, 200, 196),
+        a * ease(prog(t, 0.8, 0.5)),
+        "ls",
+    )
     if hl > 0:
         x = ox + xs[FRACS.index(0.25)]
         yc = oy + Y(CAL25) / S
@@ -578,24 +704,55 @@ def bench_chart(base, t):
 def bench_bars(base, t):
     a = ease(prog(t, 0.2, 0.5))
     rrect(base, BARP, 14, fill=PANEL, outline=BORDER, width=2, alpha=a)
-    text(base, (BARP[0] + 32, BARP[1] + 30), "Rare behaviors kept at 25%", font(30, "bold"), TEXT, a)
-    text(base, (BARP[0] + 32, BARP[1] + 70), "Training episodes in the sparsest 15%", font(22, "regular"), MUTED, a)
+    text(
+        base, (BARP[0] + 32, BARP[1] + 30), "Rare behaviors kept at 25%", font(30, "bold"), TEXT, a
+    )
+    text(
+        base,
+        (BARP[0] + 32, BARP[1] + 70),
+        "Training episodes in the sparsest 15%",
+        font(22, "regular"),
+        MUTED,
+        a,
+    )
     text(base, (BARP[0] + 32, BARP[1] + 98), "of action space", font(22, "regular"), MUTED, a)
     g = ease_io(prog(t, 5.0, 1.2))
     bw, gap = 150, 70
     base_y = BARP[3] - 110
     maxh = 400
     bx = BARP[0] + (BARP[2] - BARP[0] - 2 * bw - gap) / 2
-    for i, (name, v, c) in enumerate((("Calibra", RARE_CAL, ACCENT_L), ("Random", RARE_RND, RANDOM_C))):
+    for i, (name, v, c) in enumerate(
+        (("Calibra", RARE_CAL, ACCENT_L), ("Random", RARE_RND, RANDOM_C))
+    ):
         x = bx + i * (bw + gap)
         h = maxh * v / 100 * g
         if h > 1:
-            rrect(base, (x, base_y - h, x + bw, base_y), 10, fill=c if i == 0 else (88, 88, 85), alpha=a)
-        text(base, (x + bw / 2, base_y - h - 30), f"{v * g:.0f}%", font(40, "bold"), TEXT if i else ACCENT_L,
-             a * ease(prog(t, 5.2, 0.5)), "mm")
+            rrect(
+                base,
+                (x, base_y - h, x + bw, base_y),
+                10,
+                fill=c if i == 0 else (88, 88, 85),
+                alpha=a,
+            )
+        text(
+            base,
+            (x + bw / 2, base_y - h - 30),
+            f"{v * g:.0f}%",
+            font(40, "bold"),
+            TEXT if i else ACCENT_L,
+            a * ease(prog(t, 5.2, 0.5)),
+            "mm",
+        )
         text(base, (x + bw / 2, base_y + 34), name, font(24, "medium"), MUTED, a, "mm")
-    text(base, (BARP[0] + (BARP[2] - BARP[0]) / 2, BARP[3] - 34), f"random: mean of {N_RANDOM_SEEDS} seeds",
-         font(18, "regular"), DIM, a, "mm")
+    text(
+        base,
+        (BARP[0] + (BARP[2] - BARP[0]) / 2, BARP[3] - 34),
+        f"random: mean of {N_RANDOM_SEEDS} seeds",
+        font(18, "regular"),
+        DIM,
+        a,
+        "mm",
+    )
 
 
 def scene_bench(t: float) -> Image.Image:
@@ -603,7 +760,13 @@ def scene_bench(t: float) -> Image.Image:
     split = 8.0
     if t < split + 0.5:
         lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        eyebrow(lay, "STEP 2  ·  BENCHMARK ON LEROBOT/PUSHT", "Train on everything, or on Calibra's 25%?", 0.0, t)
+        eyebrow(
+            lay,
+            "STEP 2  ·  BENCHMARK ON LEROBOT/PUSHT",
+            "Train on everything, or on Calibra's 25%?",
+            0.0,
+            t,
+        )
         bench_tiles(lay, t)
         fa = 1 - ease(prog(t, split, 0.5))
         if fa < 1:
@@ -612,15 +775,35 @@ def scene_bench(t: float) -> Image.Image:
     if t >= split:
         lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         tt = t - split - 0.3
-        eyebrow(lay, "STEP 2  ·  BENCHMARK ON LEROBOT/PUSHT", "Small budgets: Calibra stays closest to full data",
-                0.0, tt)
+        eyebrow(
+            lay,
+            "STEP 2  ·  BENCHMARK ON LEROBOT/PUSHT",
+            "Small budgets: Calibra stays closest to full data",
+            0.0,
+            tt,
+        )
         bench_chart(lay, tt)
         bench_bars(lay, tt)
         fa = ease(prog(tt, 1.0, 0.6))
-        text(lay, (W / 2, 906), f"Offline metric: BC-MLP action-prediction MSE on {N_TEST} held-out episodes, "
-             f"not closed-loop policy success.", font(22, "regular"), MUTED, fa, "mm")
-        text(lay, (W / 2, 938), "Source: experiments/figures/benchmark_lerobot_pusht.json (Calibra v0.8.0 run)",
-             font(20, "mono"), DIM, fa, "mm")
+        text(
+            lay,
+            (W / 2, 906),
+            f"Offline metric: BC-MLP action-prediction MSE on {N_TEST} held-out episodes, "
+            f"not closed-loop policy success.",
+            font(22, "regular"),
+            MUTED,
+            fa,
+            "mm",
+        )
+        text(
+            lay,
+            (W / 2, 938),
+            "Source: experiments/figures/benchmark_lerobot_pusht.json (Calibra v0.8.0 run)",
+            font(20, "mono"),
+            DIM,
+            fa,
+            "mm",
+        )
         base.alpha_composite(lay)
     return base
 
@@ -642,21 +825,66 @@ def scene_result(t: float) -> Image.Image:
     text(base, (cx[1], 330 + 20 * (1 - a2)), f"{v2:.1f}%", font(220, "bold"), TEXT, a2, "mm")
     text(base, (cx[1], 480), "higher prediction error", font(38, "medium"), TEXT, a2, "mm")
     text(base, (cx[1], 526), "than full-data training", font(38, "medium"), TEXT, a2, "mm")
-    text(base, (cx[1], 574), f"held-out MSE {ROW25['calibra_mse']:.1f} vs {FULL_MSE:.1f}", font(28, "regular"),
-         MUTED, a2, "mm")
+    text(
+        base,
+        (cx[1], 574),
+        f"held-out MSE {ROW25['calibra_mse']:.1f} vs {FULL_MSE:.1f}",
+        font(28, "regular"),
+        MUTED,
+        a2,
+        "mm",
+    )
     rrect(base, (W / 2 - 1, 230, W / 2 + 1, 586), 0, fill=BORDER, alpha=a1)
     a3 = ease(prog(t, 2.6, 0.6))
-    rrect(base, (W / 2 - 640, 610, W / 2 + 640, 760), 16, fill=PANEL, outline=BORDER, width=2, alpha=a3)
-    text(base, (W / 2, 654), f"Random 25% subsets: +{RND25:.1f}%  (mean of {N_RANDOM_SEEDS} seeds)", font(32, "medium"),
-         TEXT, a3, "mm")
+    rrect(
+        base,
+        (W / 2 - 640, 610, W / 2 + 640, 760),
+        16,
+        fill=PANEL,
+        outline=BORDER,
+        width=2,
+        alpha=a3,
+    )
+    text(
+        base,
+        (W / 2, 654),
+        f"Random 25% subsets: +{RND25:.1f}%  (mean of {N_RANDOM_SEEDS} seeds)",
+        font(32, "medium"),
+        TEXT,
+        a3,
+        "mm",
+    )
     a4 = ease(prog(t, 3.6, 0.6))
-    text(base, (W / 2, 714), f"Separate {N_SEEDS_TARGETED}-seed run: Calibra beats random at 25%, "
-         f"paired t-test p = {P_TARGETED:.3f}", font(28, "regular"), MUTED, a4, "mm")
+    text(
+        base,
+        (W / 2, 714),
+        f"Separate {N_SEEDS_TARGETED}-seed run: Calibra beats random at 25%, "
+        f"paired t-test p = {P_TARGETED:.3f}",
+        font(28, "regular"),
+        MUTED,
+        a4,
+        "mm",
+    )
     a5 = ease(prog(t, 4.4, 0.6))
-    text(base, (W / 2, 830), f"Behavior cloning MLP, 120 epochs, {N_TRAIN} train / {N_TEST} held-out episodes. Offline "
-         f"action-prediction error, not policy success rate.", font(22, "regular"), MUTED, a5, "mm")
-    text(base, (W / 2, 864), "experiments/figures/benchmark_lerobot_pusht.json  ·  targeted_lerobot_pusht.json",
-         font(19, "mono"), DIM, a5, "mm")
+    text(
+        base,
+        (W / 2, 830),
+        f"Behavior cloning MLP, 120 epochs, {N_TRAIN} train / {N_TEST} held-out episodes. Offline "
+        f"action-prediction error, not policy success rate.",
+        font(22, "regular"),
+        MUTED,
+        a5,
+        "mm",
+    )
+    text(
+        base,
+        (W / 2, 864),
+        "experiments/figures/benchmark_lerobot_pusht.json  ·  targeted_lerobot_pusht.json",
+        font(19, "mono"),
+        DIM,
+        a5,
+        "mm",
+    )
     return base
 
 
@@ -676,12 +904,26 @@ def scene_cta(t: float) -> Image.Image:
     url = "github.com/Calibra-Robotics/Calibra"
     f = font(40, "monobold")
     w_ = text_w(url, f)
-    rrect(base, (W / 2 - w_ / 2 - 44, 618, W / 2 + w_ / 2 + 44, 712), 47, fill=(26, 12, 44), outline=ACCENT,
-          width=3, alpha=a3)
+    rrect(
+        base,
+        (W / 2 - w_ / 2 - 44, 618, W / 2 + w_ / 2 + 44, 712),
+        47,
+        fill=(26, 12, 44),
+        outline=ACCENT,
+        width=3,
+        alpha=a3,
+    )
     text(base, (W / 2, 665), url, f, TEXT, a3, "mm")
     a4 = ease(prog(t, 2.6, 0.6))
-    text(base, (W / 2, 790), "pip install calibra-robotics   ·   open-source core, Apache 2.0", font(26, "mono"), MUTED,
-         a4, "mm")
+    text(
+        base,
+        (W / 2, 790),
+        "pip install calibra-robotics   ·   open-source core, Apache 2.0",
+        font(26, "mono"),
+        MUTED,
+        a4,
+        "mm",
+    )
     return base
 
 
@@ -700,8 +942,16 @@ CAPTIONS = [
     (8.4, 14.0, "Calibra audits the dataset first: integrity, quality and coverage."),
     (14.0, 21.8, "Then it keeps a diverse 25%: quality filter plus greedy max-coverage selection."),
     (22.4, 29.8, f"PushT benchmark: all {N_TRAIN} training episodes vs. Calibra's {K25}."),
-    (30.2, 41.8, "At 5 to 25% budgets, Calibra subsets stay closer to full-data error than random subsets."),
-    (42.4, 51.8, "75% less training data. Only 0.8% higher prediction error than full-data training."),
+    (
+        30.2,
+        41.8,
+        "At 5 to 25% budgets, Calibra subsets stay closer to full-data error than random subsets.",
+    ),
+    (
+        42.4,
+        51.8,
+        "75% less training data. Only 0.8% higher prediction error than full-data training.",
+    ),
     (52.4, DURATION + 1.0, "Have a robotics dataset? Let's test Calibra on it."),
 ]
 
@@ -712,12 +962,20 @@ def draw_caption(base, t):
             a = min(ease(prog(t, t0 - 0.3, 0.3)), 1 - ease(prog(t, t1, 0.3)))
             f = font(30, "medium")
             w_ = text_w(s, f)
-            rrect(base, (W / 2 - w_ / 2 - 28, 978, W / 2 + w_ / 2 + 28, 1036), 12, fill=(0, 0, 0), alpha=0.72 * a)
+            rrect(
+                base,
+                (W / 2 - w_ / 2 - 28, 978, W / 2 + w_ / 2 + 28, 1036),
+                12,
+                fill=(0, 0, 0),
+                alpha=0.72 * a,
+            )
             text(base, (W / 2, 1007), s, f, TEXT, a, "mm")
 
 
 def render(t: float) -> Image.Image:
-    active = [(s, e, fn) for s, e, fn in SCENES if s <= t < e or (t >= DURATION - 1e-6 and e == DURATION)]
+    active = [
+        (s, e, fn) for s, e, fn in SCENES if s <= t < e or (t >= DURATION - 1e-6 and e == DURATION)
+    ]
     if len(active) == 1:
         img = active[0][2](t - active[0][0])
     else:
@@ -751,8 +1009,11 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
     init_frames(args.frames)
-    print(f"cal25={CAL25:.3f}% rnd25={RND25:.3f}% p={P_TARGETED:.4f} seeds={N_SEEDS_TARGETED} "
-          f"rare cal={RARE_CAL:.1f} rnd={RARE_RND:.1f}", file=sys.stderr)
+    print(
+        f"cal25={CAL25:.3f}% rnd25={RND25:.3f}% p={P_TARGETED:.4f} seeds={N_SEEDS_TARGETED} "
+        f"rare cal={RARE_CAL:.1f} rnd={RARE_RND:.1f}",
+        file=sys.stderr,
+    )
     if args.stills:
         sd = DV / "build/stills"
         sd.mkdir(parents=True, exist_ok=True)
@@ -762,10 +1023,46 @@ def main() -> None:
         return
     write_srt(DV / "calibra-demo.srt")
     n = int(round(DURATION * FPS))
-    cmd = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-           "-i", "-", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest",
-           "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-profile:v", "high",
-           "-tune", "animation", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", args.out]
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-v",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{W}x{H}",
+        "-r",
+        str(FPS),
+        "-i",
+        "-",
+        "-f",
+        "lavfi",
+        "-i",
+        "anullsrc=r=48000:cl=stereo",
+        "-shortest",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "slow",
+        "-crf",
+        "17",
+        "-pix_fmt",
+        "yuv420p",
+        "-profile:v",
+        "high",
+        "-tune",
+        "animation",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "96k",
+        "-movflags",
+        "+faststart",
+        args.out,
+    ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     with Pool(args.workers, initializer=init_frames, initargs=(args.frames,)) as pool:
         for i, buf in enumerate(pool.imap(render_bytes, range(n), chunksize=4)):
